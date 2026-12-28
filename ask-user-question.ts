@@ -1,6 +1,7 @@
-import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { loadConfig, validateGuidanceFields } from "./config.js";
 import { ASK_USER_PROMPT_EVENT, type AskUserPromptEventPayload } from "./events.js";
+import { hasDialogUI, runRpcQuestionnaire } from "./rpc-fallback.js";
 import { displayLabel } from "./state/i18n-bridge.js";
 import { sentinelsToAppend } from "./state/row-intent.js";
 import { buildQuestionnaireResponse, buildToolResult } from "./tool/response-envelope.js";
@@ -33,6 +34,23 @@ function emitAskUserPromptEvent(pi: ExtensionAPI, params: QuestionParams): void 
 }
 
 const ERROR_NO_UI = "Error: UI not available (running in non-interactive mode)";
+
+const ERROR_NO_CUSTOM_UI =
+	"Error: this client cannot render the questionnaire (custom UI is unavailable, e.g. RPC/ACP hosts such as Zed or Paseo). The user never saw the questions — do NOT treat this as a decline. Ask the questions as plain chat text instead, without using this tool.";
+
+/**
+ * A TUI questionnaire ALWAYS resolves a QuestionnaireResult (cancel included), so
+ * `custom()` resolving `undefined` uniquely means "host cannot render", never
+ * "user declined". RPC builds that predate `ctx.mode` land here: run the dialog
+ * walker when the host has the primitives; otherwise tell the model the
+ * questions were never shown.
+ */
+async function resolveUndefinedResult(ctx: ExtensionContext, typed: QuestionParams) {
+	if (hasDialogUI(ctx.ui)) {
+		return buildQuestionnaireResponse(await runRpcQuestionnaire(ctx.ui, typed), typed);
+	}
+	return buildToolResult(ERROR_NO_CUSTOM_UI, { answers: [], cancelled: true, error: "no_custom_ui" });
+}
 
 export function buildItemsForQuestion(question: QuestionData): WrappingSelectItem[] {
 	const items: WrappingSelectItem[] = question.options.map((o) => ({
@@ -94,6 +112,16 @@ Preview content is rendered as markdown in a monospace box. Multi-line text with
 			// Emit event for external listeners (e.g., notification plugins)
 			emitAskUserPromptEvent(pi, typed);
 
+			// RPC hosts (hapi, the VSCode pendant, ACP clients like Zed/Paseo):
+			// ui.custom() cannot render there, but the select/input dialog
+			// sub-protocol works. Hosts that advertise ctx.mode route to the
+			// sequential dialog walker up front, skipping the TUI render-graph
+			// import entirely; older RPC builds are caught by the
+			// custom()-resolved-undefined backstop below. See ./rpc-fallback.ts.
+			if ((ctx as { mode?: string }).mode === "rpc" && hasDialogUI(ctx.ui)) {
+				return buildQuestionnaireResponse(await runRpcQuestionnaire(ctx.ui, typed), typed);
+			}
+
 			const itemsByTab: WrappingSelectItem[][] = typed.questions.map((q) => buildItemsForQuestion(q));
 
 			// Lazy — QuestionnaireSession pulls the ~560ms view/TUI render graph;
@@ -122,6 +150,7 @@ Preview content is rendered as markdown in a monospace box. Multi-line text with
 				},
 			);
 
+			if (result === undefined) return resolveUndefinedResult(ctx, typed);
 			return buildQuestionnaireResponse(result, typed);
 		},
 	});

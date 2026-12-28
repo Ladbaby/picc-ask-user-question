@@ -23,5 +23,8 @@
   "preview.notes_affordance": "Notes: press n to add notes",
 
   "chat.summary": "User wants to chat about this",
-  "notes.header": "Notes:"
+  "notes.header": "Notes:",
+
+  "rpc.multi_instructions": "Enter the numbers of all that apply, comma-separated (e.g. \"1,3\"). Add \"; custom answer\" to include your own text, or type only custom text.",
+  "rpc.custom_answer_title": "Type your answer:"
 }

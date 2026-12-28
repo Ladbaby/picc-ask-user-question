@@ -35,6 +35,7 @@
 		"LICENSE",
 		"locales/",
 		"README.md",
+		"rpc-fallback.ts",
 		"state/build-questionnaire.ts",
 		"state/i18n-bridge.ts",
 		"state/key-router.ts",

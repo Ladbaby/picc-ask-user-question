@@ -23,5 +23,8 @@
   "preview.notes_affordance": "Notas: pulsa n para añadir notas",
 
   "chat.summary": "El usuario quiere conversar sobre esto",
-  "notes.header": "Notas:"
+  "notes.header": "Notas:",
+
+  "rpc.multi_instructions": "Introduce los números de todas las opciones que correspondan, separados por comas (p. ej. \"1,3\"). Añade \"; respuesta propia\" para incluir texto propio, o escribe solo texto propio.",
+  "rpc.custom_answer_title": "Escribe tu respuesta:"
 }
